@@ -49,7 +49,7 @@ const volume = e => doneSets(e).reduce((a,s) => a + num(s.reps)*num(s.kg), 0);
 const e1rm = s => num(s.kg) * (num(s.reps) > 1 ? 1 + num(s.reps)/30 : 1);   // wzór Epleya
 const best1rm = e => Math.max(0, ...doneSets(e).filter(s => num(s.reps) <= 12).map(e1rm));
 const speed = e => num(e.min) ? num(e.km) / (num(e.min)/60) : 0;
-const isDone = e => e.type === 'strength' ? doneSets(e).length > 0 : num(e.min) > 0;
+const isDone = e => e.type === 'strength' ? doneSets(e).length > 0 : num(e.min) > 0 || num(e.km) > 0 || num(e.kcal) > 0;
 
 /* Szacunkowe kcal: bieżnia wg równań ACSM, reszta wg wartości MET. */
 function calories(workout, kg) {
@@ -57,6 +57,7 @@ function calories(workout, kg) {
   let total = 0, cardioMin = 0, strength = false;
   for (const e of workout.exercises) {
     const min = num(e.min);
+    if (e.type !== 'strength' && num(e.kcal)) { total += num(e.kcal); cardioMin += min; continue; }   // wpisane ręcznie
     if (e.type === 'treadmill') {
       const v = speed(e) * 1000/60, g = Math.min(num(e.incline),20)/100;
       const vo2 = !v ? 3.5*4 : speed(e) < 8 ? 0.1*v + 1.8*v*g + 3.5 : 0.2*v + 0.9*v*g + 3.5;
