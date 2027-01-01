@@ -77,7 +77,8 @@ const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${IC
 const TONE = {treadmill:'run', bike:'bike', strength:'lift'};
 const badge = type => `<span class="badge ${TONE[type]}">${icon(type === 'strength' ? 'workout' : type)}</span>`;
 const THEMES = {komiks:['Komiks','#ffd83d','#e0232e'], kosmos:['Kosmos','#05071a','#7cc4ff'], zmierzch:['Zmierzch','#16143a','#a996ff'], ocean:['Ocean','#06303a','#5eead4'], sliwka:['Śliwka','#331432','#ffa1c9'], lawenda:['Lawenda','#e9e5fb','#5b43d6'],
-  retro:['Retro 70','#f1dfb8','#b8461b'], lata90:['Lata 90','#0f8b8d','#ffe14d'], neon:['Neon 80','#1a0633','#ff4fd8'], piksel:['Piksel','#0f2a1d','#9bef5a']};
+  retro:['Retro 70','#f1dfb8','#b8461b'], lata90:['Lata 90','#0f8b8d','#ffe14d'], neon:['Neon 80','#1a0633','#ff4fd8'], piksel:['Piksel','#0f2a1d','#9bef5a'],
+  nordic:['Nordic','#111822','#7dd3fc'], matcha:['Matcha','#17241b','#a3e635'], grafit:['Grafit','#141416','#f97316'], burza:['Burza','#1c2331','#c084fc'], zloto:['Złoto','#1c170b','#facc15'], kawa:['Kawa','#241914','#e2b48a']};
 function applyTheme() {
   const key = THEMES[user?.theme] ? user.theme : 'zmierzch';
   document.documentElement.dataset.theme = key;
