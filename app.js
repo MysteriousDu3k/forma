@@ -7,10 +7,12 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7
 
 let users = store.read('forma:users', []);
 let user = null, data = null;
+let sub = 'sum', planForm = {day:0, sets:3, reps:10, min:20};
 let view = 'home', period = {kind:'week', offset:0}, chartEx = '', bodyKey = 'weight', installEvent = null;
 
 function toast(text) {
   const t = document.getElementById('toast');
+  (document.querySelector('dialog[open]') || document.body).append(t);   // widoczny też nad oknem
   t.textContent = text; t.classList.add('show');
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
 }
@@ -26,8 +28,13 @@ async function hash(pin, id) {
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
 }
 
+function migrate() {
+  const lists = [...data.workouts.map(w => w.exercises), ...Object.values(data.plan).map(p => p.items), data.draft?.exercises || []];
+  for (const list of lists) for (const e of list) e.name = ALIASES[e.name] || e.name;
+}
 function openUser(u) {
   user = u; data = Object.assign(emptyData(), store.read('forma:data:'+u.id, {}));
+  migrate();
   store.write('forma:last', u.id);
   view = data.draft ? 'workout' : 'home'; render();
 }
@@ -68,7 +75,8 @@ const ICONS = {
 const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 const TONE = {treadmill:'run', bike:'bike', strength:'lift'};
 const badge = type => `<span class="badge ${TONE[type]}">${icon(type === 'strength' ? 'workout' : type)}</span>`;
-const THEMES = {zmierzch:['Zmierzch','#16143a','#a996ff'], ocean:['Ocean','#06303a','#5eead4'], sliwka:['Śliwka','#331432','#ffa1c9'], lawenda:['Lawenda','#e9e5fb','#5b43d6']};
+const THEMES = {zmierzch:['Zmierzch','#16143a','#a996ff'], ocean:['Ocean','#06303a','#5eead4'], sliwka:['Śliwka','#331432','#ffa1c9'], lawenda:['Lawenda','#e9e5fb','#5b43d6'],
+  retro:['Retro 70','#f1dfb8','#b8461b'], lata90:['Lata 90','#0f8b8d','#ffe14d'], neon:['Neon 80','#1a0633','#ff4fd8'], piksel:['Piksel','#0f2a1d','#9bef5a']};
 function applyTheme() {
   const key = THEMES[user?.theme] ? user.theme : 'zmierzch';
   document.documentElement.dataset.theme = key;
@@ -167,9 +175,6 @@ function startWorkout(day) {
   save(); go('workout');
 }
 
-const exercisePicker = id => `<label>Ćwiczenie<input name="exercise" list="${id}" required maxlength="50" placeholder="wybierz lub wpisz własne"></label>
-  <datalist id="${id}">${Object.keys(EXERCISES).map(n=>`<option value="${n}">`).join('')}</datalist>`;
-
 function workout() {
   const d = data.draft;
   if (!d) return `<h1>Trening</h1><p class="muted">Wybierz, od czego zaczynasz.</p>
@@ -181,7 +186,7 @@ function workout() {
   return `<h1>${esc(d.title)}</h1><p class="muted small">Zapisuje się na bieżąco. Zacznij spokojnie od rozgrzewki.</p>
   <div class="card timer"><div class="row between"><div><b id="clock">${clockText()}</b><br><span class="muted small" id="clocklabel">${restEnd?'przerwa':'czas treningu'}</span></div>
     <div class="row">${[60,90,120].map(s=>`<button data-act="rest" data-s="${s}" aria-label="Przerwa ${s} sekund">⏱ ${s} s</button>`).join('')}</div></div></div>
-  ${d.exercises.map((e,i) => `<div class="card"><div class="row">${badge(e.type)}<h3 class="grow">${esc(e.name)}</h3><button class="link danger" data-act="delex" data-ex="${i}">Usuń</button></div>
+  ${d.exercises.map((e,i) => `<div class="card"><div class="row">${thumb(e.name, e.type)}<h3 class="grow">${esc(e.name)}</h3><button class="link danger" data-act="delex" data-ex="${i}">Usuń</button></div>
     ${e.type === 'strength' ? `${lastOf(e.name) ? `<p class="muted small">Ostatnio – ${exLine(lastOf(e.name))}</p>` : '<p class="muted small">Wybierz ciężar, z którym zostają Ci 2–3 powtórzenia w zapasie.</p>'}
       <div class="set small muted"><span></span><span>powtórzenia</span><span>kg</span></div>
       ${e.sets.map((s,j) => `<div class="set"><span class="muted small">${j+1}.</span>
@@ -195,9 +200,7 @@ function workout() {
         ${inp(i,'kcal','Kalorie (kcal)',e.kcal ?? '')}</div>
         <p class="muted small" style="margin-top:8px">Przepisz kalorie z wyświetlacza albo zostaw puste, a policzymy je w przybliżeniu.</p>`}
   </div>`).join('')}
-  <form class="card" id="addex">${exercisePicker('exlist')}
-    <label>Rodzaj (dla własnego ćwiczenia)<select name="type"><option value="strength">siłowe</option><option value="treadmill">bieg / marsz</option><option value="bike">rower / inne kardio</option></select></label>
-    <button class="big">Dodaj ćwiczenie</button></form>
+  <button class="big" data-act="addex">＋ Dodaj ćwiczenie</button>
   <div class="card"><label>Całkowity czas treningu (min), puste = licz automatycznie<input ${decimal} id="minutes" value="${esc(d.minutes)}"></label></div>
   <button class="primary big" data-act="finish">Zakończ trening</button>
   <button class="link danger big" data-act="discard">Porzuć trening</button>`;
@@ -239,7 +242,7 @@ function done(id) {
     ${t.sets?stat(fmt(t.volume),'kg objętości',delta(t.volume,p.volume,'kg'),'lift')+stat(`${t.sets} / ${fmt(t.reps)}`,'serie / powtórzenia'):''}
     ${t.cardioMin?stat(fmt(t.km,2),'km',delta(t.km,p.km,'km'),'run')+stat(fmt(t.cardioMin),'minut kardio'):''}</div>
   ${prs.length ? `<div class="card"><h3>Nowe rekordy 🏆</h3><ul>${prs.map(r=>`<li class="item"><span>${esc(r.name)}<br><span class="muted small">${r.label}</span></span><b>${fmt(r.value,1)}</b></li>`).join('')}</ul></div>` : ''}
-  <div class="card"><ul>${w.exercises.map(e=>`<li class="item">${badge(e.type)}<span class="grow">${exLine(e)}</span></li>`).join('')}</ul></div>
+  <div class="card"><ul>${w.exercises.map(e=>`<li class="item">${thumb(e.name, e.type)}<span class="grow">${exLine(e)}</span></li>`).join('')}</ul></div>
   <div class="card"><h3>Jak się czułeś/aś?</h3><div class="row wrap" style="margin-top:8px">${['😮‍💨 ciężko','🙂 w sam raz','💪 świetnie'].map(f=>`<button class="chip ${w.feel===f?'on':''}" data-act="feel" data-id="${esc(w.id)}" data-v="${f}">${f}</button>`).join('')}</div>
     ${w.feel?.includes('ciężko') ? '<p class="small muted" style="margin-top:8px">Następnym razem możesz zmniejszyć ciężar lub tempo. To też postęp.</p>' : ''}</div>
   <button class="primary big" data-act="go" data-view="home">Gotowe</button>
@@ -253,17 +256,17 @@ function plan() {
     return `<div class="card"><div class="row between"><h3>${d}</h3>${p?`<button class="link danger" data-act="clearday" data-day="${i}">Wyczyść dzień</button>`:'<span class="muted small">odpoczynek</span>'}</div>
     ${p ? `<label>Nazwa<input data-title="${i}" value="${esc(p.title)}" maxlength="40"></label><ul>${p.items.map((x,j)=>`<li class="item"><span>${esc(x.name)} <span class="muted small">${x.type==='strength'?`${x.sets}×${x.reps}`:`${x.min} min`}</span></span><button aria-label="Usuń" data-act="delitem" data-day="${i}" data-item="${j}">×</button></li>`).join('')}</ul>`:''}</div>`; }).join('')}
   <h2>Dodaj do planu</h2>
-  <form class="card" id="additem">
-    <label>Dzień<select name="day">${DAYS.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>
-    ${exercisePicker('planlist')}
-    <label>Rodzaj (dla własnego ćwiczenia)<select name="type"><option value="strength">siłowe</option><option value="treadmill">bieg / marsz</option><option value="bike">rower / inne kardio</option></select></label>
-    <div class="fields">${field('sets','Serie','type="number" min="1" max="10"',3)}${field('reps','Powtórzenia','type="number" min="1" max="100"',10)}${field('min','Minuty (kardio)','type="number" min="1" max="300"',20)}</div>
-    <button class="primary big">Dodaj</button></form>
+  <div class="card"><label>Dzień<select id="pday">${DAYS.map((d,i)=>`<option value="${i}" ${planForm.day==i?'selected':''}>${d}</option>`).join('')}</select></label>
+    <div class="fields">${['sets:Serie','reps:Powtórzenia','min:Minuty (kardio)'].map(x=>{const [k,l]=x.split(':'); return `<label>${l}<input inputmode="numeric" data-plan="${k}" value="${esc(planForm[k])}"></label>`}).join('')}</div>
+    <button class="primary big" data-act="planadd">Wybierz ćwiczenie</button></div>
+  <button class="big" data-act="coach">🐢 Niech Tosiek ułoży plan</button>
   <button class="big" data-act="beginner">Wczytaj plan dla początkujących</button>`;
 }
 
 /* ---------- podsumowania i postępy ---------- */
+const subTabs = () => `<h1>Postępy</h1><div class="row wrap">${[['sum','Podsumowania'],['rec','Rekordy i 1RM'],['calc','Kalkulator']].map(([v,l])=>`<button class="chip ${sub===v?'on':''}" data-act="sub" data-v="${v}">${l}</button>`).join('')}</div>`;
 function summary() {
+  if (sub !== 'sum') return subTabs() + (sub === 'rec' ? recordsView() : calcView());
   const {kind, offset} = period, range = periodRange(kind, offset), prevRange = periodRange(kind, offset-1);
   const list = data.workouts.filter(w => inRange(w,range)), t = totals(list), p = totals(data.workouts.filter(w => inRange(w,prevRange)));
   const label = kind === 'week'
@@ -288,12 +291,13 @@ function summary() {
   });
   const unit = type === 'strength' ? 'kg' : useKm ? 'km' : 'min';
   const all = totals(data.workouts);
-  return `<h1>Postępy</h1>
-  <div class="row"><button class="chip ${kind==='week'?'on':''}" data-act="kind" data-v="week">Tydzień</button><button class="chip ${kind==='month'?'on':''}" data-act="kind" data-v="month">Miesiąc</button></div>
+  return `${subTabs()}
+  <div class="row" style="margin-top:12px"><button class="chip ${kind==='week'?'on':''}" data-act="kind" data-v="week">Tydzień</button><button class="chip ${kind==='month'?'on':''}" data-act="kind" data-v="month">Miesiąc</button></div>
   <div class="row between" style="margin-top:12px"><button aria-label="Poprzedni okres" data-act="shift" data-v="-1">‹</button><b>${label}</b><button aria-label="Następny okres" data-act="shift" data-v="1" ${offset>=0?'disabled':''}>›</button></div>
   <div class="card hi">${!t.count ? 'Brak treningów w tym okresie. Każdy powrót to dobry powrót.' : t.count >= goal ? `Cel osiągnięty: ${t.count} z ${goal} treningów. Świetnie! 🌟` : `${t.count} z ${goal} planowanych treningów. Każdy z nich buduje nawyk.`}</div>
   <div class="grid">${stat(t.count,'treningów',cmp(t.count,p.count))}${stat(fmt(t.minutes),'minut',cmp(t.minutes,p.minutes))}${stat(fmt(t.km,1),'km',cmp(t.km,p.km))}${stat(fmt(t.volume),'kg objętości',cmp(t.volume,p.volume))}${stat(fmt(t.sets),'serii',cmp(t.sets,p.sets))}${stat('~'+fmt(t.kcal),'kcal',cmp(t.kcal,p.kcal))}</div>
   <div class="card"><h3>Minuty dzień po dniu</h3>${bars}</div>
+  ${muscleMap(list)}
   <h2>Postęp w ćwiczeniu</h2>
   ${names.length ? `<div class="card"><select id="chartex" aria-label="Ćwiczenie">${names.map(n=>`<option ${n===chartEx?'selected':''}>${esc(n)}</option>`).join('')}</select>${chart(points, unit)}</div>` : '<p class="muted">Ukończ trening, żeby zobaczyć postępy.</p>'}
   <h2>Od początku</h2><div class="grid">${stat(all.count,'treningów')}${stat(fmt(all.minutes/60,1),'godzin')}${stat(fmt(all.km,1),'km')}${stat(fmt(all.volume/1000,1),'ton podniesionych')}</div>`;
@@ -355,6 +359,7 @@ function profile() {
 const TABS = [['home','Start'],['workout','Trening'],['plan','Plan'],['summary','Postępy'],['body','Ciało'],['profile','Profil']];
 function render() {
   applyTheme();
+  document.getElementById('turtle').hidden = !user;
   if (!user) return welcome();
   $nav.hidden = false;
   $nav.innerHTML = TABS.map(([v,l]) => `<button class="${view===v?'on':''}" data-act="go" data-view="${v}">${icon(v)}${l}</button>`).join('');
@@ -385,6 +390,30 @@ const actions = {
   delitem: el => { const p = data.plan[el.dataset.day]; p.items.splice(+el.dataset.item,1); if (!p.items.length) delete data.plan[el.dataset.day]; save(); rerender(); },
   theme: el => { user.theme = el.dataset.v; saveUsers(); rerender(); },
   rest: el => { restEnd = Date.now() + el.dataset.s*1000; tick(); },
+  addex: () => openPicker('Dodaj ćwiczenie', (name,type) => { data.draft.exercises.push(makeExercise(name,type)); save(); rerender(); toast('Dodano: '+name); }),
+  planadd: () => openPicker('Dodaj do planu', (name,type) => {
+    const d = data.plan[planForm.day] ||= {title:'Mój trening', items:[]};
+    d.items.push({name, type, sets:num(planForm.sets)||3, reps:num(planForm.reps)||10, min:num(planForm.min)||20}); save(); rerender(); toast('Dodano do planu.'); }),
+  picked: el => { const name = el.dataset.name; closeSheet(); pick.onPick(name, LIB.get(name)?.type || el.dataset.type || 'strength'); },
+  pgroup: el => { pick.group = el.dataset.v; drawPicker(); },
+  pequip: el => { pick.equip = el.dataset.v; drawPicker(); },
+  close: () => closeSheet(),
+  sub: el => { sub = el.dataset.v; rerender(); },
+  coach: () => coachMenu(),
+  cstart: () => { coach.answers = {}; coach.step = 0; ask(); },
+  canswer: el => {
+    const q = QUESTIONS[coach.step], v = el.dataset.v;
+    if (v === 'note') { const note = document.getElementById('cnote').value.trim(); if (!note) return toast('Napisz kilka słów albo wybierz przycisk.'); coach.answers.note = note; coach.answers.avoid = ''; }
+    else coach.answers[q.key] = ['days','time'].includes(q.key) ? +v : v;
+    if (q.key === 'health' && v === 'yes') return say('Dobrze, że mówisz. Zanim ułożę plan, porozmawiaj z lekarzem o tym, jaki wysiłek jest dla Ciebie bezpieczny. Przy bólu w klatce, duszności lub omdleniu przerwij i dzwoń pod 112.', choice('coach','','Wróć'));
+    if (++coach.step < QUESTIONS.length) ask(); else showResult();
+  },
+  csave: () => { if (Object.keys(data.plan).length && !confirm('Zastąpić obecny plan nowym?')) return;
+    data.plan = coach.result.plan; user.goal = Object.keys(data.plan).length; saveUsers(); save(); closeSheet(); go('plan'); toast('Plan zapisany. Powodzenia!'); },
+  ctoday: () => { const p = data.plan[weekday(new Date())];
+    say(data.draft ? 'Masz rozpoczęty trening. Dokończ go w zakładce Trening.' : p ? `Dziś w planie: <b>${esc(p.title)}</b>.<br>${p.items.map(i=>esc(i.name)).join(', ')}.` : 'Dziś nic nie ma w planie. Odpocznij albo przespaceruj się spokojnie.', choice('coach','','Wróć')); },
+  chelp: el => say(HELP[el.dataset.v], choice('coach','','Wróć')),
+  cmotivate: () => say(MOTIVATE[Math.floor(Math.random()*MOTIVATE.length)], choice('cmotivate','','Jeszcze raz') + choice('coach','','Wróć')),
   beginner: () => { if (!Object.keys(data.plan).length || confirm('Zastąpić obecny plan?')) { data.plan = BEGINNER_PLAN(); save(); rerender(); toast('Plan wczytany.'); } },
   kind: el => { period = {kind:el.dataset.v, offset:0}; rerender(); },
   shift: el => { period.offset = Math.min(0, period.offset + +el.dataset.v); rerender(); },
@@ -404,6 +433,9 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-act
 
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
+  if (el.id === 'q') { pick.q = el.value; return drawPicker(); }
+  if (d.calc) { calc[d.calc] = el.value; const o = calcOutput(); document.getElementById('out-rm').innerHTML = o.rm; document.getElementById('out-plates').innerHTML = o.plates; return; }
+  if (d.plan) { planForm[d.plan] = el.value; return; }
   if (d.ex !== undefined) {
     const ex = data.draft.exercises[d.ex];
     (d.set !== undefined ? ex.sets[d.set] : ex)[d.key] = el.value; save();
@@ -415,15 +447,13 @@ document.addEventListener('change', e => {
   if (e.target.id === 'chartex') { chartEx = e.target.value; rerender(); }
   if (e.target.id === 'bodykey') { bodyKey = e.target.value; rerender(); }
   if (e.target.id === 'import') importFile(e.target.files[0]);
-  if (e.target.name === 'exercise') {                    // dopasuj rodzaj do znanego ćwiczenia
-    const t = EXERCISES[e.target.value]; if (t) e.target.form.elements.type.value = t;
-  }
+  if (e.target.id === 'pday') planForm.day = +e.target.value;
 });
 
 /* Przyjmujemy z pliku tylko dane o oczekiwanym kształcie. */
 function cleanBackup(raw) {
   if (raw?.app !== 'forma' || !raw.user?.name || !Array.isArray(raw.data?.workouts) || !Array.isArray(raw.data?.body)) throw 0;
-  const str = (v,n=60) => String(v ?? '').slice(0,n);
+  const str = (v,n=120) => String(v ?? '').slice(0,n);
   const type = t => ['treadmill','bike','strength'].includes(t) ? t : 'strength';
   const date = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw 0; return s; };
   const ex = e => type(e.type) === 'strength'
@@ -466,14 +496,6 @@ document.addEventListener('submit', async e => {
   } else if (form.id === 'profile') {
     if (!f.name.trim()) return toast('Podaj imię.');
     Object.assign(user, basics()); saveUsers(); rerender(); toast('Zapisano.');
-  } else if (form.id === 'addex') {
-    const name = f.exercise.trim(); if (!name) return;
-    data.draft.exercises.push(makeExercise(name, EXERCISES[name] || f.type)); save(); rerender();
-  } else if (form.id === 'additem') {
-    const name = f.exercise.trim(); if (!name) return;
-    const day = data.plan[f.day] ||= {title:'Mój trening', items:[]};
-    day.items.push({name, type:EXERCISES[name] || f.type, sets:num(f.sets)||3, reps:num(f.reps)||10, min:num(f.min)||20});
-    save(); rerender(); toast('Dodano do planu.');
   } else if (form.id === 'measure') {
     const entry = {id:uid(), date:f.date};
     for (const k of Object.keys(BODY)) if (num(f[k])) entry[k] = num(f[k]);
@@ -485,5 +507,6 @@ document.addEventListener('submit', async e => {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (view === 'profile') rerender(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 
+document.getElementById('turtle').innerHTML = TURTLE;
 const last = users.find(u => u.id === store.read('forma:last', null) && !u.pin);
 last ? openUser(last) : render();

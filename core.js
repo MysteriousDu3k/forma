@@ -2,21 +2,12 @@
 const DAY = 864e5;
 const DAYS = ['Pn','Wt','Śr','Cz','Pt','So','Nd'];
 
-const EXERCISES = {
-  'Bieżnia':'treadmill', 'Rowerek stacjonarny':'bike',
-  'Przysiad ze sztangą':'strength', 'Wyciskanie leżąc':'strength', 'Martwy ciąg':'strength',
-  'Wyciskanie nad głowę':'strength', 'Wiosłowanie hantlem':'strength', 'Ściąganie drążka':'strength',
-  'Wypychanie nóg (suwnica)':'strength', 'Przysiad z hantlem (goblet)':'strength',
-  'Wyciskanie hantli':'strength', 'Uginanie ramion':'strength', 'Prostowanie ramion':'strength',
-  'Rumuński martwy ciąg':'strength', 'Wykroki':'strength'
-};
-
 const BEGINNER_PLAN = () => {
   const s = (name, sets, reps) => ({name, type:'strength', sets, reps});
-  const c = (name, min) => ({name, type:EXERCISES[name], min});
-  const A = {title:'Całe ciało A', items:[c('Bieżnia',8), s('Przysiad z hantlem (goblet)',3,10), s('Wyciskanie hantli',3,10), s('Wiosłowanie hantlem',3,10)]};
+  const c = (name, min) => ({name, type:LIB.get(name).type, min});
+  const A = {title:'Całe ciało A', items:[c('Bieżnia',8), s('Przysiad goblet (z hantlem lub kettlebellem)',3,10), s('Wyciskanie hantli na ławce płaskiej',3,10), s('Wiosłowanie jednorącz hantlem w oparciu o ławkę',3,10)]};
   const B = {title:'Kardio spokojne', items:[c('Rowerek stacjonarny',25), c('Bieżnia',10)]};
-  const C = {title:'Całe ciało B', items:[c('Rowerek stacjonarny',8), s('Wypychanie nóg (suwnica)',3,10), s('Rumuński martwy ciąg',3,10), s('Ściąganie drążka',3,10), s('Wyciskanie nad głowę',2,10)]};
+  const C = {title:'Całe ciało B', items:[c('Rowerek stacjonarny',8), s('Wyciskanie nóg na suwnicy (Leg Press) 45 stopni',3,10), s('Martwy ciąg rumuński (RDL) z hantlami',3,10), s('Ściąganie drążka wyciągu górnego szerokim chwytem do klatki piersiowej',3,10), s('Wyciskanie hantli nad głowę siedząc',2,10)]};
   return {0:A, 2:B, 4:C};
 };
 
@@ -45,7 +36,7 @@ const emptyData = () => ({workouts:[], body:[], plan:{}, draft:null});
 /* ---------- treningi ---------- */
 const num = v => { const n = parseFloat(String(v ?? '').replace(',','.')); return Number.isFinite(n) && n > 0 ? n : 0; };
 const doneSets = e => (e.sets||[]).filter(s => num(s.reps));
-const volume = e => doneSets(e).reduce((a,s) => a + num(s.reps)*num(s.kg), 0);
+const volume = e => isAssisted(e.name) ? 0 : doneSets(e).reduce((a,s) => a + num(s.reps)*num(s.kg), 0);
 const e1rm = s => num(s.kg) * (num(s.reps) > 1 ? 1 + num(s.reps)/30 : 1);   // wzór Epleya
 const best1rm = e => Math.max(0, ...doneSets(e).filter(s => num(s.reps) <= 12).map(e1rm));
 const speed = e => num(e.min) ? num(e.km) / (num(e.min)/60) : 0;
@@ -95,6 +86,7 @@ function records(workout, earlier) {
   const measures = {strength:[['ciężar (kg)', e => Math.max(0,...doneSets(e).map(s=>num(s.kg)))], ['szacowany 1RM (kg)', best1rm]]};
   const cardio = [['dystans (km)', e => num(e.km)], ['czas (min)', e => num(e.min)]];
   for (const e of workout.exercises) {
+    if (isAssisted(e.name)) continue;
     const past = earlier.flatMap(w => w.exercises).filter(x => x.name === e.name);
     if (!past.length) continue;
     for (const [label, f] of measures[e.type] || cardio) {
