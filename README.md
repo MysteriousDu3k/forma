@@ -11,8 +11,3 @@ Bieżnia, rowerek, ciężary, plan tygodniowy, podsumowania, pomiary ciała. Dzi
 - Dane nie synchronizują się między urządzeniami. Przenosisz je przez Profil → „Pobierz kopię”, a na drugim urządzeniu wczytujesz na ekranie startowym.
 - Wyczyszczenie danych przeglądarki usuwa dane – rób kopie.
 - PIN to zasłona przed przypadkowym wejściem, nie szyfrowanie.
-
-## Aktualizacje
-Wgraj zmienione pliki do repozytorium. Jeśli zmienisz listę plików, zaktualizuj `FILES` i numer `CACHE` w `sw.js`.
-
-Wyniki kcal, 1RM i składu ciała są szacunkami.
