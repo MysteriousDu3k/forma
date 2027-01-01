@@ -144,4 +144,25 @@ dialog::backdrop{background:#0009}
 [data-theme=piksel] :is(.card,.stat,button,input,select,nav,dialog,.bar,.badge,.thumb,.days i){border-radius:0}
 [data-theme=piksel] :is(.card,.stat){border:3px solid var(--line);box-shadow:5px 5px 0 #06160d}
 
+/* ankieta, edycja planu, kalendarz */
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.edit{margin-top:2px}.edit label{display:flex;align-items:center;gap:6px;margin:4px 0 0}.edit input{width:58px;min-height:36px;margin:0;padding:4px;text-align:center}
+.tools{display:grid;gap:6px}.tools button{min-height:40px;padding:0 12px}
+.bubble .bar{margin:4px 0 10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{min-height:40px;padding:0;border-radius:10px;font-weight:400}
+.cal .done{background:var(--accent);color:var(--accent-ink);font-weight:700}.cal .today{border:2px solid var(--ink)}.cal .sel{outline:3px solid var(--bike)}
+.party{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}.party .card{animation:pop .45s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+
+:root[data-theme=komiks]{color-scheme:light;--bg:#ffd83d;--bg2:#ffd83d;--card:#fff;--card2:#fff3b8;--ink:#14121f;--muted:#4c485c;--line:#14121f;--accent:#c81a26;--accent-ink:#fff;--run:#075fae;--bike:#8a5a00;--lift:#c81a26;--good:#0d6b35;--bad:#a8101b}
+[data-theme=komiks] body{background:radial-gradient(#e8a80088 2.5px,transparent 3px) 0 0/16px 16px,var(--bg)}
+[data-theme=komiks] :is(.card,.stat,button:not(nav button),nav,dialog){border:3px solid #14121f}
+[data-theme=komiks] :is(.card,.stat){box-shadow:5px 5px 0 #14121f;border-radius:8px}
+[data-theme=komiks] h1{font-weight:900}
+[data-theme=komiks] main>.muted{background:#fff;border:2px solid #14121f;padding:4px 10px;width:fit-content}
+
+:root[data-theme=kosmos]{--bg:#05071a;--bg2:#17205a;--card:#101538;--card2:#1a2150;--ink:#eef4ff;--muted:#a9b6dc;--line:#33407e;--accent:#7cc4ff;--accent-ink:#04203a}
+[data-theme=kosmos] body{background:radial-gradient(#fff 1px,transparent 1.6px) 0 0/73px 91px,radial-gradient(#9fd0ff 1px,transparent 1.8px) 31px 47px/127px 113px,radial-gradient(120% 420px at 80% 0,#3b2a8a,transparent),var(--bg)}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
